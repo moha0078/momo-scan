@@ -1,5 +1,5 @@
 // Garde l'app sur le téléphone pour qu'elle s'ouvre sans réseau. Changer VERSION à chaque mise à jour.
-const VERSION = 'momo-scan-20';
+const VERSION = 'momo-scan-21';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'pdf.js', 'engine.js', 'gpu.js', 'worker.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(

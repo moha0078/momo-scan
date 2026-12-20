@@ -52,12 +52,12 @@ const jpeg = (c, quality) => c.convertToBlob({ type: 'image/jpeg', quality });
 const quadStr = (q) => q.map((p) => p.x.toFixed(4) + ',' + p.y.toFixed(4)).join(';');
 
 async function makeThumb(srcCanvas, w, h) {
-  const k = 640 / Math.max(w, h);
+  const k = Math.min(1, 1200 / Math.max(w, h));
   const t = new OffscreenCanvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
   const x = t.getContext('2d');
   x.imageSmoothingQuality = 'high';
   x.drawImage(srcCanvas, 0, 0, t.width, t.height);
-  return jpeg(t, 0.75);
+  return jpeg(t, 0.86);
 }
 
 function runCpuFilter(bmp, key, quad, qKey, filter, rot, maxSide) {

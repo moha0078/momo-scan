@@ -561,6 +561,7 @@ async function renderDoc() {
   $('#docName').disabled = !!doc.into;
   $('#docName').textContent = doc.into ? (pages.length > 1 ? 'Nouvelles pages' : 'Nouvelle page') : doc.name;
   fresh('doc');
+  const fullSharp = pages.length <= 8;
   $('#pages').replaceChildren(...pages.map((p, i) => {
     const move = (k) => async () => { doc.pages.splice(i + k, 0, doc.pages.splice(i, 1)[0]); await firstThumb(); await save(); renderDoc(); };
     const L = el('button', { textContent: '\u2039', disabled: !i, onclick: move(-1) });
@@ -569,8 +570,9 @@ async function renderDoc() {
     R.setAttribute('aria-label', `Placer la page ${i + 1} après`);
     return el('div', { className: 'pg' },
       el('button', { className: 'open', onclick: () => { vi = i; show('view'); } },
-        el('img', { src: url('doc', p.thumb), alt: `Page ${i + 1}` }),
+        el('img', { src: url('doc', fullSharp ? p.out : p.thumb), alt: `Page ${i + 1}`, decoding: 'async' }),
         el('span', { className: 'num-badge', textContent: String(i + 1) }),
+        ...(pages.length === 1 && !p.unsure ? [el('span', { className: 'zoom-hint', textContent: 'Toucher pour agrandir' })] : []),
         ...(p.unsure ? [el('span', { className: 'check', textContent: 'Bords à vérifier' })] : [])),
       ...(pages.length > 1 ? [el('div', { className: 'reorder' }, L, String(i + 1), R)] : []));
   }));
@@ -863,7 +865,7 @@ const settings = (max, skipThumb) => ({ blob: ed.srcBlob, key: ed.p.id, quad: ed
 async function preview() {
   const e = ed, t = ++e.turn;
   $('#editStage').classList.add('loading');
-  try { const r = await call('process', settings(1600, true)); if (ed === e && e.turn === t && e.mode === 'filter') $('#editImg').src = url('edit', r.out); }
+  try { const r = await call('process', settings(2200, true)); if (ed === e && e.turn === t && e.mode === 'filter') $('#editImg').src = url('edit', r.out); }
   catch (x) { fail('L\u2019aperçu n\u2019a pas pu être calculé.')(x); }
   if (e.turn === t) $('#editStage').classList.remove('loading');
 }
