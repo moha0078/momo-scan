@@ -1,0 +1,8 @@
+# Certificats HTTPS locaux — ne jamais publier
+certificat/
+*.pem
+*.key
+
+# Fichiers système
+.DS_Store
+Thumbs.db

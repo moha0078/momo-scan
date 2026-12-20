@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Momo Scan</title>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0A0C10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Momo Scan">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="home" class="screen">
+  <header class="cover">
+    <div class="top">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a2 2 0 0 1 2-2h2"/><path d="M16 3h2a2 2 0 0 1 2 2v2"/><path d="M20 17v2a2 2 0 0 1-2 2h-2"/><path d="M8 21H6a2 2 0 0 1-2-2v-2"/><rect x="7.5" y="6.5" width="9" height="11" rx="1.5"/><path d="M10 10.5h4"/><path d="M10 13.5h2.5"/></svg>
+        </span>
+        <div>
+          <h1>Momo Scan</h1>
+          <span id="docCount" class="subtitle"></span>
+        </div>
+      </div>
+      <button id="install" class="pill-btn" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+        <span>Installer</span>
+      </button>
+    </div>
+    <div id="searchWrap" class="search-wrap" hidden>
+      <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Rechercher un document…" aria-label="Chercher un document" autocomplete="off">
+    </div>
+  </header>
+  <nav id="folders" aria-label="Dossiers"></nav>
+  <main class="content">
+    <ul id="docs"></ul>
+    <div id="empty" hidden>
+      <div class="empty-art" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 14V10a4 4 0 0 1 4-4h4"/><path d="M32 6h4a4 4 0 0 1 4 4v4"/>
+          <path d="M40 34v4a4 4 0 0 1-4 4h-4"/><path d="M16 42h-4a4 4 0 0 1-4-4v-4"/>
+          <rect x="15" y="12" width="18" height="24" rx="3" fill="rgba(94,124,255,0.14)"/>
+          <path d="M20 20h8"/><path d="M20 25h8"/><path d="M20 30h5"/>
+        </svg>
+      </div>
+      <p></p>
+      <p></p>
+    </div>
+  </main>
+  <footer class="dock">
+    <button id="import" class="plain">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18"/></svg>
+      <span>Importer</span>
+    </button>
+    <button id="scan" class="main">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a2 2 0 0 1 2-2h2"/><path d="M16 3h2a2 2 0 0 1 2 2v2"/><path d="M20 17v2a2 2 0 0 1-2 2h-2"/><path d="M8 21H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg>
+      <span>Scanner</span>
+    </button>
+  </footer>
+</section>
+
+<section id="camera" class="screen dark" hidden>
+  <header class="bar cam-bar">
+    <button id="camClose" class="ico-btn" aria-label="Fermer la caméra">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+    <div class="cam-pills">
+      <button id="auto" aria-pressed="true">Auto</button>
+      <button id="hd" aria-label="Photo haute qualité avec l'appareil photo du téléphone" hidden>HD</button>
+      <button id="wide" aria-pressed="false" aria-label="Grand angle" hidden>0,5×</button>
+      <button id="torch" class="ico-btn" aria-pressed="false" aria-label="Lampe" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="stage">
+    <video id="video" playsinline muted autoplay></video>
+    <svg id="overlay" aria-hidden="true"><polygon/></svg>
+    <p id="hint" role="status"></p>
+    <i id="flash"></i>
+  </div>
+  <footer class="shutter">
+    <button id="last" aria-label="Voir la dernière page prise" hidden>
+      <img id="lastImg" alt="" hidden>
+      <span id="count"></span>
+    </button>
+    <div id="ring"><button id="shoot" aria-label="Prendre la photo"></button></div>
+    <button id="camDone" hidden>
+      <span>Terminer</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+    </button>
+  </footer>
+</section>
+
+<section id="doc" class="screen" hidden>
+  <header class="bar">
+    <button id="docBack" class="nav-btn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      <span>Retour</span>
+    </button>
+    <button id="docDrop" class="nav-btn danger-txt" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+      <span>Jeter</span>
+    </button>
+    <button id="docName" class="name" title="Renommer le document"></button>
+    <button id="docMore" class="ico-btn" aria-label="Options du document">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg>
+    </button>
+  </header>
+  <p id="draftNote" hidden>Brouillon non enregistré — vérifie tes pages puis appuie sur Enregistrer.</p>
+  <main class="content"><div id="pages"></div></main>
+  <footer class="dock">
+    <button id="addPage" class="plain">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      <span>Ajouter</span>
+    </button>
+    <button id="export" class="main">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+      <span>Exporter</span>
+    </button>
+    <button id="keep" class="main" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+      <span>Enregistrer</span>
+    </button>
+  </footer>
+</section>
+
+<section id="view" class="screen dark" hidden>
+  <header class="bar">
+    <button id="viewBack" class="nav-btn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      <span>Retour</span>
+    </button>
+    <span id="viewTitle" class="name" role="status"></span>
+    <button id="viewDelete" class="ico-btn danger-txt" aria-label="Supprimer cette page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+    </button>
+  </header>
+  <div id="strip" tabindex="0" aria-label="Pages du document"></div>
+  <footer class="tabs">
+    <button id="viewCrop">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+      <span>Recadrer</span>
+    </button>
+    <button id="viewFilter">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 8h7"/><path d="M12 12h9"/><path d="M12 16h7"/></svg>
+      <span>Filtre</span>
+    </button>
+    <button id="viewRotate">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      <span>Pivoter</span>
+    </button>
+    <button id="viewSend">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+      <span>Envoyer</span>
+    </button>
+  </footer>
+</section>
+
+<section id="edit" class="screen dark" hidden>
+  <header class="bar">
+    <button id="editCancel" class="nav-btn">Annuler</button>
+    <span class="name" aria-hidden="true">Réglages</span>
+    <button id="editSave" class="mark">Valider</button>
+  </header>
+  <div class="stage" id="editStage">
+    <img id="editImg" alt="Page en cours de réglage">
+    <svg id="crop"><path id="shade" fill-rule="evenodd"/><polygon/></svg>
+    <canvas id="loupe" width="130" height="130" hidden></canvas>
+  </div>
+  <div id="filters" hidden></div>
+  <footer class="tabs">
+    <button id="tabCrop" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+      <span>Recadrer</span>
+    </button>
+    <button id="tabFilter" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 8h7"/><path d="M12 12h9"/><path d="M12 16h7"/></svg>
+      <span>Filtre</span>
+    </button>
+    <button id="autoCrop">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+      <span>Auto</span>
+    </button>
+    <button id="allPages" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 15V6a2 2 0 0 1 2-2h9"/></svg>
+      <span>Toutes</span>
+    </button>
+  </footer>
+</section>
+
+<section id="work" hidden role="status" aria-live="polite">
+  <div class="stage">
+    <img id="workImg" alt="">
+    <svg id="workSvg" aria-hidden="true"><polygon/></svg>
+    <i id="beam"></i>
+  </div>
+  <div class="steps">
+    <p id="workText"></p>
+    <p id="workSub"></p>
+    <div id="workBar"><i></i></div>
+    <button id="workStop" hidden>Arrêter</button>
+  </div>
+</section>
+
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" hidden></div>
+<input id="file" type="file" accept="image/*" multiple hidden>
+<input id="snap" type="file" accept="image/*" capture="environment" hidden>
+<script src="pdf.js"></script>
+<script src="db.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
