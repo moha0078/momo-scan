@@ -198,11 +198,14 @@
         }
       }
     }
-    const minV = 0.08 * Math.min(w, h), hLo = NT * 0.25, hHi = NT * 0.75;
-    const pick = (isHoriz, count) => {
+    const minV = 0.08 * Math.min(w, h);
+    // Chevauchement ±12° autour de 45° : permet de détecter les feuilles très inclinées.
+    const isH = (t) => t >= 22 && t <= 98;
+    const isV = (t) => t <= 38 || t >= 82;
+    const pick = (okT, count) => {
       const cands = [];
       for (let t = 0; t < NT; t++) {
-        if ((t >= hLo && t < hHi) !== isHoriz) continue;
+        if (!okT(t)) continue;
         const base = t * NR;
         for (let r = 0; r < NR; r++) {
           const v = acc[base + r];
@@ -226,7 +229,7 @@
       return lines;
     };
     const count = maxLines || 26;
-    return { H: pick(true, count), V: pick(false, count) };
+    return { H: pick(isH, count), V: pick(isV, count) };
   }
 
   function cross(a, b) {
@@ -361,6 +364,25 @@
 
   const FULL = () => [{ x: 0.04, y: 0.04 }, { x: 0.96, y: 0.04 }, { x: 0.96, y: 0.96 }, { x: 0.04, y: 0.96 }];
 
+  // Distance couleur par rapport à la teinte moyenne du pourtour (secours pour fonds colorés / enveloppes).
+  function bgDistanceIm(im) {
+    const { d, w, h } = im;
+    const rs = [], gs = [], bs = [];
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+      if (x >= 4 && x < w - 4 && y >= 4 && y < h - 4) continue;
+      const i = (y * w + x) * 3;
+      rs.push(d[i]); gs.push(d[i + 1]); bs.push(d[i + 2]);
+    }
+    rs.sort((a, b) => a - b); gs.sort((a, b) => a - b); bs.sort((a, b) => a - b);
+    const mid = rs.length >> 1, br = rs[mid] || 0, bg = gs[mid] || 0, bb = bs[mid] || 0;
+    const out = new Float32Array(d.length);
+    for (let i = 0; i < d.length; i += 3) {
+      const dist = Math.min(255, Math.hypot(d[i] - br, d[i + 1] - bg, d[i + 2] - bb) * 1.4);
+      out[i] = out[i + 1] = out[i + 2] = dist;
+    }
+    return { d: out, w, h };
+  }
+
   // Renvoie les 4 coins (haut-gauche, haut-droit, bas-droit, bas-gauche) entre 0 et 1.
   function detect(rgba, w, h, opt) {
     const precise = !opt || opt.precise !== false;
@@ -376,6 +398,11 @@
     if (r.bestS < 0.75) { // bords peu visibles : deuxième essai en contraste relatif
       const L = localContrast(G), t = Math.max(24, percentile(L.mag, 0.84) * 0.8), r2 = search(L, t, t * 0.6, t * 1.6, raw, lim, clean, ink, maxLines);
       if (r2.bestS > r.bestS) r = r2;
+    }
+    if (precise && r.bestS < 0.5) { // secours : distance couleur par rapport au bord de la photo
+      const B = gradient(bgDistanceIm(clean)), tb = Math.min(30, Math.max(12, percentile(B.mag, 0.86) * 0.7));
+      const r3 = search(B, tb, tb * 0.7, tb * 4, raw, lim, clean, ink, maxLines);
+      if (r3.bestS > r.bestS) r = r3;
     }
     return finish(rgba, w, h, r, precise);
   }
@@ -525,54 +552,69 @@
     return { quad: quad.map((p) => ({ x: c01(p.x), y: c01(p.y) })), found: true, score: bestS };
   }
 
-  // Recale chaque côté directement sur rgba autour des 4 bords (sans flouter toute l'image à 1000 px).
+  // Recale chaque côté directement sur rgba en 3 canaux RGB + pic parabolique sous-pixel.
   function refine(rgba, w, h, quad, skip) {
     const k = Math.min(1, 1000 / Math.max(w, h));
     const W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
     const sx = w / W, sy = h / H, w1 = w - 1, h1 = h - 1;
-    // Échantillonne la luminance lissée (gaussienne 3×3 à l'échelle 1000 px) uniquement sur les points du profil
-    const lum = (x, y) => {
+    const rgb = (x, y, out, idx) => {
       const X = Math.round(x), Y = Math.round(y);
-      if (X < 0 || Y < 0 || X >= W || Y >= H) return -1;
+      if (X < 0 || Y < 0 || X >= W || Y >= H) { out[idx] = -1; return; }
       const cx = (X + 0.5) * sx, cy = (Y + 0.5) * sy;
-      let acc = 0;
+      let ar = 0, ag = 0, ab = 0;
       for (let dy = -1; dy <= 1; dy++) {
         let yy = Math.round(cy + dy * sy); if (yy < 0) yy = 0; else if (yy > h1) yy = h1;
         const wy = dy === 0 ? 2 : 1, row = yy * w;
         for (let dx = -1; dx <= 1; dx++) {
           let xx = Math.round(cx + dx * sx); if (xx < 0) xx = 0; else if (xx > w1) xx = w1;
           const i = (row + xx) << 2, wt = wy * (dx === 0 ? 2 : 1);
-          acc += wt * (rgba[i] * 0.3 + rgba[i + 1] * 0.59 + rgba[i + 2] * 0.11);
+          ar += wt * rgba[i]; ag += wt * rgba[i + 1]; ab += wt * rgba[i + 2];
         }
       }
-      return acc * 0.0625;
+      out[idx] = ar * 0.0625; out[idx + 1] = ag * 0.0625; out[idx + 2] = ab * 0.0625;
     };
     const P = quad.map((p) => ({ x: p.x * W, y: p.y * H })), lines = [];
-    const Lbuf = new Float32Array(23);
+    const buf = new Float32Array(23 * 3);
     for (let s = 0; s < 4; s++) {
       const a = P[s], b = P[(s + 1) & 3], L = Math.hypot(b.x - a.x, b.y - a.y);
       const nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L, base = { nx, ny, r: nx * a.x + ny * a.y };
       if (skip[s]) { lines.push(base); continue; }
       const prof = [];
-      let sign = 0;
+      let sr = 0, sg = 0, sb = 0;
       for (let i = 0; i < 48; i++) {
         const f = 0.05 + 0.9 * i / 47, x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
-        for (let m = -11; m <= 11; m++) Lbuf[m + 11] = lum(x + nx * m, y + ny * m);
-        const row = new Float32Array(19);
+        for (let m = -11; m <= 11; m++) rgb(x + nx * m, y + ny * m, buf, (m + 11) * 3);
+        const dr = new Float32Array(19), dg = new Float32Array(19), db = new Float32Array(19);
         for (let j = 0; j < 19; j++) {
-          const u = Lbuf[j], v = Lbuf[j + 4];
-          const diff = (u < 0 || v < 0) ? 0 : v - u;
-          row[j] = diff; sign += diff;
+          const u = j * 3, v = (j + 4) * 3;
+          if (buf[u] < 0 || buf[v] < 0) continue;
+          const rj = buf[v] - buf[u], gj = buf[v + 1] - buf[u + 1], bj = buf[v + 2] - buf[u + 2];
+          dr[j] = rj; dg[j] = gj; db[j] = bj;
+          sr += rj; sg += gj; sb += bj;
         }
-        prof.push({ f, row });
+        prof.push({ f, dr, dg, db });
       }
-      sign = sign >= 0 ? 1 : -1;
+      const norm = Math.hypot(sr, sg, sb);
+      if (norm < 1e-3) { lines.push(base); continue; }
+      const ur = sr / norm, ug = sg / norm, ub = sb / norm;
       let pts = [];
+      const row = new Float32Array(19);
       for (let i = 0; i < prof.length; i++) {
-        const p = prof[i], row = p.row;
+        const p = prof[i];
         let bk = -1, bv = 2.5;
-        for (let j = 0; j < 19; j++) { const v = row[j] * sign; if (v > bv) { bv = v; bk = j; } }
-        if (bk >= 0) pts.push({ t: p.f, o: bk - 9 });
+        for (let j = 0; j < 19; j++) {
+          const val = p.dr[j] * ur + p.dg[j] * ug + p.db[j] * ub;
+          row[j] = val;
+          if (val > bv) { bv = val; bk = j; }
+        }
+        if (bk >= 0) {
+          let sub = bk;
+          if (bk > 0 && bk < 18) {
+            const y0 = row[bk - 1], y1 = row[bk], y2 = row[bk + 1], denom = y0 - 2 * y1 + y2;
+            if (denom < -1e-6) sub += Math.max(-0.5, Math.min(0.5, 0.5 * (y0 - y2) / denom));
+          }
+          pts.push({ t: p.f, o: sub - 9 });
+        }
       }
       if (pts.length < 14) { lines.push(base); continue; }
       let m = 0, c = 0;
@@ -602,17 +644,47 @@
       (p1.y - p0.y + g1 * p1.y) / W, (p3.y - p0.y + h1 * p3.y) / H, p0.y, g1 / W, h1 / H];
   }
 
-  function outSize(q, maxSide) {
+  // Estime le vrai ratio largeur/hauteur d'un rectangle vu en perspective 3D (méthode Zhang).
+  function perspectiveAspect(q, imgW, imgH) {
+    if (!imgW || !imgH) return 0;
+    const cx = imgW * 0.5, cy = imgH * 0.5;
+    const m1x = q[0].x - cx, m1y = q[0].y - cy;
+    const m2x = q[1].x - cx, m2y = q[1].y - cy;
+    const m3x = q[3].x - cx, m3y = q[3].y - cy;
+    const m4x = q[2].x - cx, m4y = q[2].y - cy;
+    // Produits vectoriels homogènes : det([a, b, c])
+    const det = (ax, ay, bx, by, cx0, cy0) => ax * (by - cy0) + bx * (cy0 - ay) + cx0 * (ay - by);
+    const d2 = det(m2x, m2y, m4x, m4y, m3x, m3y);
+    const d3 = det(m3x, m3y, m4x, m4y, m2x, m2y);
+    if (Math.abs(d2) < 1e-3 || Math.abs(d3) < 1e-3) return 0;
+    const k2 = det(m1x, m1y, m4x, m4y, m3x, m3y) / d2;
+    const k3 = det(m1x, m1y, m4x, m4y, m2x, m2y) / d3;
+    const dk2 = k2 - 1, dk3 = k3 - 1;
+    if (Math.abs(dk2) < 0.04 || Math.abs(dk3) < 0.04) return 0;
+    const ux = k2 * m2x - m1x, uy = k2 * m2y - m1y;
+    const vx = k3 * m3x - m1x, vy = k3 * m3y - m1y;
+    const f2 = -(ux * vx + uy * vy) / (dk2 * dk3);
+    const diag2 = imgW * imgW + imgH * imgH;
+    if (!(f2 > diag2 * 0.15 && f2 < diag2 * 25)) return 0;
+    const ar = Math.sqrt((ux * ux + uy * uy + dk2 * dk2 * f2) / (vx * vx + vy * vy + dk3 * dk3 * f2));
+    return (ar > 0.3 && ar < 3.3) ? ar : 0;
+  }
+
+  function outSize(q, maxSide, imgW, imgH) {
     const L = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
     let W = Math.max(L(q[0], q[1]), L(q[3], q[2])), H = Math.max(L(q[0], q[3]), L(q[1], q[2]));
-    const r = Math.max(W, H) / Math.min(W, H); // la perspective tasse la feuille : on rétablit le format A4
-    if (r > 1.24 && r < 1.5) { if (H >= W) H = W * Math.SQRT2; else W = H * Math.SQRT2; }
+    const ar = perspectiveAspect(q, imgW, imgH);
+    if (ar > 0) {
+      if (ar >= 1) W = Math.max(W, H * ar); else H = Math.max(H, W / ar);
+    }
+    const r = Math.max(W, H) / Math.min(W, H); // rétablit le format A4 exact si très proche de √2
+    if (r > 1.28 && r < 1.52) { if (H >= W) H = W * Math.SQRT2; else W = H * Math.SQRT2; }
     const k = Math.min(1, maxSide / Math.max(W, H));
     return { W: Math.max(8, Math.round(W * k)), H: Math.max(8, Math.round(H * k)) };
   }
 
   function warp(src, w, h, quad, maxSide) {
-    const q = quad.map((p) => ({ x: p.x * w, y: p.y * h })), { W, H } = outSize(q, maxSide);
+    const q = quad.map((p) => ({ x: p.x * w, y: p.y * h })), { W, H } = outSize(q, maxSide, w, h);
     const m = homography(q, W, H), out = new Uint8ClampedArray(W * H * 4);
     const m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4], m5 = m[5], m6 = m[6], m7 = m[7];
     const wMax = w - 1.001, hMax = h - 1.001, w4 = w << 2;

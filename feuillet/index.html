@@ -172,8 +172,26 @@
   </header>
   <div class="stage" id="editStage">
     <img id="editImg" alt="Page en cours de réglage">
-    <svg id="crop"><path id="shade" fill-rule="evenodd"/><polygon/></svg>
-    <canvas id="loupe" width="130" height="130" hidden></canvas>
+    <svg id="crop"><path id="shade" fill-rule="evenodd"/><g id="cropGrid"></g><polygon/></svg>
+    <canvas id="loupe" width="144" height="144" hidden></canvas>
+  </div>
+  <div id="cropTools" class="tool-strip">
+    <button id="autoCrop">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+      <span>Auto</span>
+    </button>
+    <button id="fullCrop">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4"/><path d="M15 4h4a1 1 0 0 1 1 1v4"/><path d="M20 15v4a1 1 0 0 1-1 1h-4"/><path d="M9 20H5a1 1 0 0 1-1-1v-4"/></svg>
+      <span>Plein cadre</span>
+    </button>
+    <button id="editRotate">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      <span id="editRotTxt">Pivoter</span>
+    </button>
+    <button id="resetCrop">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      <span>Réinit.</span>
+    </button>
   </div>
   <div id="filters" hidden></div>
   <footer class="tabs">
@@ -184,10 +202,6 @@
     <button id="tabFilter" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 8h7"/><path d="M12 12h9"/><path d="M12 16h7"/></svg>
       <span>Filtre</span>
-    </button>
-    <button id="autoCrop">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
-      <span>Auto</span>
     </button>
     <button id="allPages" aria-pressed="false" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 15V6a2 2 0 0 1 2-2h9"/></svg>

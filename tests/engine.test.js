@@ -22,7 +22,9 @@ const cases = {
   'blanc sur blanc': { quad: Q1, paper: [238, 237, 234], table: [226, 225, 222], text: true, grain: 1e9 },
   'blanc sur blanc, travers': { quad: Q2, paper: [228, 228, 226], table: [240, 240, 238], text: true, grain: 1e9 },
   'blanc sur blanc, ombre': { quad: Q1, paper: [240, 240, 238], table: [230, 229, 226], text: true, shadow: true, grain: 1e9 },
+  'bureau coloré isoluminant': { quad: Q1, paper: [215, 215, 215], table: [242, 200, 210], text: true, grain: 1e9 },
   'feuille tournée': { quad: Q2, paper: [230, 230, 230], table: [60, 70, 90], text: true, shadow: true },
+  'feuille très inclinée': { quad: [[.45, .10], [.88, .35], [.55, .90], [.12, .65]], paper: [235, 235, 232], table: [80, 75, 70], text: true },
 };
 let fail = 0; const check = (n, ok, x) => { console.log((ok ? 'OK   ' : 'ÉCHEC') + ' ' + n + (x ? '  ' + x : '')); if (!ok) fail++; };
 for (const [n, c] of Object.entries(cases)) {

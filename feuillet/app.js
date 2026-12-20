@@ -768,11 +768,17 @@ $('#export').onclick = exportDoc;
 // ---------- Réglage d'une page ----------
 let ed = null, drag = null;
 const crop = $('#crop'), NS = 'http://www.w3.org/2000/svg', c01 = (v) => Math.min(1.08, Math.max(-0.08, v));
+const snap01 = (v) => (Math.abs(v) < 0.018 ? 0 : Math.abs(v - 1) < 0.018 ? 1 : v);
+const updateRotLabel = () => {
+  const deg = ((ed.rot || 0) % 4) * 90;
+  $('#editRotTxt').textContent = deg ? `Pivoter (${deg}°)` : 'Pivoter';
+};
 async function openEdit(p, mode = 'crop') {
   fresh('edit');
   const srcBlob = p.src || await DB.source(p.id);
   if (!srcBlob) { fail('La photo d\u2019origine n\u2019a pas pu être ouverte.')(new Error('missing src')); return; }
-  const e = ed = { p, srcBlob, quad: p.quad.map((q) => ({ ...q })), filter: p.filter, rot: p.rot, mode, turn: 0, all: false, back: current === 'view' ? 'view' : 'doc', src: url('edit', srcBlob), circles: null };
+  const origQuad = p.quad.map((q) => ({ ...q }));
+  const e = ed = { p, srcBlob, origQuad, quad: p.quad.map((q) => ({ ...q })), filter: p.filter, rot: p.rot, mode, turn: 0, all: false, back: current === 'view' ? 'view' : 'doc', src: url('edit', srcBlob), ui: null };
   $('#filters').replaceChildren();
   // Dimensions lues à part : l'image affichée change ensuite avec l'aperçu.
   e.full = el('img', { src: e.src });
@@ -782,6 +788,7 @@ async function openEdit(p, mode = 'crop') {
   e.w = e.full.naturalWidth;
   e.h = e.full.naturalHeight;
   $('#allPages').setAttribute('aria-pressed', false);
+  updateRotLabel();
   setMode(mode);
 }
 function setMode(m) {
@@ -790,75 +797,176 @@ function setMode(m) {
   $('#tabCrop').setAttribute('aria-pressed', isCrop);
   $('#tabFilter').setAttribute('aria-pressed', !isCrop);
   crop.style.display = isCrop ? '' : 'none';
+  $('#cropTools').hidden = !isCrop;
   $('#filters').hidden = isCrop;
-  $('#autoCrop').hidden = !isCrop;
   $('#allPages').hidden = isCrop || doc.pages.length < 2;
   if (isCrop) { $('#editImg').src = ed.src; initCrop(); drawCrop(); } else { filterStrip(); preview(); }
 }
-// Les 16 poignées SVG sont créées une seule fois et mesurées à l'ouverture/resize (zéro reflow ni DOM thrashing au drag).
+// Les poignées SVG (4 coins + 4 barres de côtés orientées + grille 3×3) sont créées une seule fois (zéro thrashing au drag).
 function initCrop() {
   const { w, h } = ed, r = $('#editStage').getBoundingClientRect();
   ed.u = Math.max(w / (r.width || 1), h / (r.height || 1));
   crop.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  if (!ed.circles) {
-    crop.querySelectorAll('circle').forEach((c) => c.remove());
-    ed.circles = [];
-    for (let i = 0; i < 8; i++) {
-      for (const [cls, rad] of [['hit', 26], ['dot', i < 4 ? 6 : 10]]) {
-        const c = document.createElementNS(NS, 'circle');
-        c.setAttribute('class', cls);
-        if (cls === 'hit') c.dataset.i = i < 4 ? 'm' + i : 'c' + (i - 4);
-        crop.append(c);
-        ed.circles.push({ c, idx: i, rad });
-      }
+  if (!ed.ui) {
+    crop.querySelectorAll('circle, line.edge-out, line.edge-in').forEach((n) => n.remove());
+    const grid = $('#cropGrid');
+    grid.replaceChildren();
+    const gridLines = [];
+    for (let i = 0; i < 4; i++) {
+      const ln = document.createElementNS(NS, 'line');
+      grid.append(ln);
+      gridLines.push(ln);
     }
+    const edges = [], corners = [];
+    for (let i = 0; i < 4; i++) {
+      const hit = document.createElementNS(NS, 'circle');
+      hit.setAttribute('class', 'hit');
+      hit.dataset.i = 'm' + i;
+      const out = document.createElementNS(NS, 'line');
+      out.setAttribute('class', 'edge-out');
+      const inn = document.createElementNS(NS, 'line');
+      inn.setAttribute('class', 'edge-in');
+      crop.append(hit, out, inn);
+      edges.push({ hit, out, inn });
+    }
+    for (let i = 0; i < 4; i++) {
+      const hit = document.createElementNS(NS, 'circle');
+      hit.setAttribute('class', 'hit');
+      hit.dataset.i = 'c' + i;
+      const dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('class', 'dot');
+      crop.append(hit, dot);
+      corners.push({ hit, dot });
+    }
+    ed.ui = { gridLines, edges, corners };
   }
-  for (const item of ed.circles) item.c.setAttribute('r', item.rad * ed.u);
+  const u = ed.u;
+  for (const e of ed.ui.edges) e.hit.setAttribute('r', 28 * u);
+  for (const c of ed.ui.corners) { c.hit.setAttribute('r', 30 * u); c.dot.setAttribute('r', 10.5 * u); }
 }
 function drawCrop() {
-  const { w, h, quad, circles } = ed;
-  if (!circles) initCrop();
-  const pts = quad.map((p) => [p.x * w, p.y * h]), mids = pts.map((p, i) => [(p[0] + pts[(i + 1) % 4][0]) / 2, (p[1] + pts[(i + 1) % 4][1]) / 2]);
-  const all = [...mids, ...pts];
+  const { w, h, quad, ui, u } = ed;
+  if (!ui) initCrop();
+  const pts = quad.map((p) => [p.x * w, p.y * h]);
   crop.querySelector('polygon').setAttribute('points', pts.join(' '));
   $('#shade').setAttribute('d', `M0 0H${w}V${h}H0ZM${pts.join('L')}Z`);
-  for (const item of ed.circles) {
-    const p = all[item.idx];
-    item.c.setAttribute('cx', p[0]);
-    item.c.setAttribute('cy', p[1]);
+  // Grille 3×3 en perspective (visible pendant le drag)
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const gLines = [
+    [lerp(pts[0], pts[3], 1 / 3), lerp(pts[1], pts[2], 1 / 3)],
+    [lerp(pts[0], pts[3], 2 / 3), lerp(pts[1], pts[2], 2 / 3)],
+    [lerp(pts[0], pts[1], 1 / 3), lerp(pts[3], pts[2], 1 / 3)],
+    [lerp(pts[0], pts[1], 2 / 3), lerp(pts[3], pts[2], 2 / 3)],
+  ];
+  gLines.forEach(([a, b], i) => {
+    const ln = ed.ui.gridLines[i];
+    ln.setAttribute('x1', a[0]); ln.setAttribute('y1', a[1]);
+    ln.setAttribute('x2', b[0]); ln.setAttribute('y2', b[1]);
+  });
+  // Barres d'arêtes orientées parallèlement à chaque bord
+  const halfBar = 13 * u;
+  for (let i = 0; i < 4; i++) {
+    const a = pts[i], b = pts[(i + 1) & 3], mx = (a[0] + b[0]) * 0.5, my = (a[1] + b[1]) * 0.5;
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+    const tx = (dx / L) * Math.min(halfBar, L * 0.22), ty = (dy / L) * Math.min(halfBar, L * 0.22);
+    const e = ed.ui.edges[i];
+    e.hit.setAttribute('cx', mx); e.hit.setAttribute('cy', my);
+    e.out.setAttribute('x1', mx - tx); e.out.setAttribute('y1', my - ty);
+    e.out.setAttribute('x2', mx + tx); e.out.setAttribute('y2', my + ty);
+    e.inn.setAttribute('x1', mx - tx); e.inn.setAttribute('y1', my - ty);
+    e.inn.setAttribute('x2', mx + tx); e.inn.setAttribute('y2', my + ty);
+    e.inn.classList.toggle('active', !!(drag && drag.i === 'm' + i));
+  }
+  for (let i = 0; i < 4; i++) {
+    const c = ed.ui.corners[i], p = pts[i];
+    c.hit.setAttribute('cx', p[0]); c.hit.setAttribute('cy', p[1]);
+    c.dot.setAttribute('cx', p[0]); c.dot.setAttribute('cy', p[1]);
+    c.dot.classList.toggle('active', !!(drag && drag.i === 'c' + i));
   }
 }
-const convex = (q) => q.every((a, i) => { const b = q[(i + 1) % 4], c = q[(i + 2) % 4]; return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) > 1e-4; });
+const quadValid = (q) => {
+  for (let i = 0; i < 4; i++) {
+    const a = q[i], b = q[(i + 1) & 3], c = q[(i + 2) & 3];
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 0.05) return false;
+    if ((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) <= 1e-4) return false;
+  }
+  return true;
+};
 const spot = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(crop.getScreenCTM().inverse()); return { x: p.x / ed.w, y: p.y / ed.h }; };
+function nearestHandle(s) {
+  const { w, h, quad, u } = ed, maxD = 48 * u;
+  let best = null, bestD = maxD;
+  for (let i = 0; i < 4; i++) {
+    const d = Math.hypot((quad[i].x - s.x) * w, (quad[i].y - s.y) * h);
+    if (d < bestD) { bestD = d; best = 'c' + i; }
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = quad[i], b = quad[(i + 1) & 3];
+    const d = Math.hypot(((a.x + b.x) * 0.5 - s.x) * w, ((a.y + b.y) * 0.5 - s.y) * h);
+    if (d < bestD) { bestD = d; best = 'm' + i; }
+  }
+  return best;
+}
 crop.onpointerdown = (e) => {
-  const i = e.target.dataset && e.target.dataset.i;
+  const at = spot(e);
+  const i = (e.target.dataset && e.target.dataset.i) || nearestHandle(at);
   if (!i) return;
   e.preventDefault();
   crop.setPointerCapture(e.pointerId);
-  drag = { i, at: spot(e), q: ed.quad.map((p) => ({ ...p })) };
+  crop.classList.add('dragging');
+  drag = { i, at, q: ed.quad.map((p) => ({ ...p })), snapped: false };
+  drawCrop();
 };
 crop.onpointermove = (e) => {
   if (!drag) return;
-  const s = spot(e), dx = s.x - drag.at.x, dy = s.y - drag.at.y, k = +drag.i[1], ids = drag.i[0] === 'c' ? [k] : [k, (k + 1) % 4];
-  const q = drag.q.map((p, i) => (ids.includes(i) ? { x: c01(p.x + dx), y: c01(p.y + dy) } : { ...p }));
-  if (!convex(q)) return;
+  const s = spot(e), dx = s.x - drag.at.x, dy = s.y - drag.at.y, k = +drag.i[1], isCorner = drag.i[0] === 'c';
+  const ids = isCorner ? [k] : [k, (k + 1) & 3];
+  let didSnap = false;
+  const q = drag.q.map((p, i) => {
+    if (!ids.includes(i)) return { ...p };
+    let nx = c01(p.x + dx), ny = c01(p.y + dy);
+    const sx = snap01(nx), sy = snap01(ny);
+    if (sx !== nx || sy !== ny) didSnap = true;
+    return { x: sx, y: sy };
+  });
+  if (!quadValid(q)) return;
+  if (didSnap && !drag.snapped && navigator.vibrate) navigator.vibrate(10);
+  drag.snapped = didSnap;
   ed.quad = q;
   drawCrop();
   const a = q[ids[0]], b = q[ids[ids.length - 1]];
-  loupe({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  loupe({ x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 });
 };
-crop.onpointerup = crop.onpointercancel = () => { drag = null; $('#loupe').hidden = true; };
+crop.onpointerup = crop.onpointercancel = () => {
+  drag = null;
+  crop.classList.remove('dragging');
+  $('#loupe').hidden = true;
+  if (ed && ed.mode === 'crop') drawCrop();
+};
 function loupe(p) {
-  const c = $('#loupe'), x = c.getContext('2d'), s = 34 * ed.u;
+  const c = $('#loupe'), x = c.getContext('2d'), S = c.width, half = S * 0.5, span = 30 * ed.u;
   c.hidden = false;
   c.classList.toggle('right', p.x < 0.5 && p.y < 0.5);
-  x.fillStyle = '#000';
-  x.fillRect(0, 0, 130, 130);
-  x.drawImage(ed.full, p.x * ed.w - s, p.y * ed.h - s, 2 * s, 2 * s, 0, 0, 130, 130);
+  x.fillStyle = '#050608';
+  x.fillRect(0, 0, S, S);
+  const px = p.x * ed.w, py = p.y * ed.h;
+  x.drawImage(ed.full, px - span, py - span, 2 * span, 2 * span, 0, 0, S, S);
+  // Dessine les vrais bords du contour dans la loupe pour aligner au pixel près
+  const toL = (pt) => [half + ((pt.x * ed.w - px) / span) * half, half + ((pt.y * ed.h - py) / span) * half];
   x.strokeStyle = '#60A5FA';
-  x.lineWidth = 2;
+  x.lineWidth = 2.5;
   x.beginPath();
-  x.moveTo(65, 45); x.lineTo(65, 85); x.moveTo(45, 65); x.lineTo(85, 65);
+  ed.quad.forEach((pt, idx) => { const [lx, ly] = toL(pt); if (!idx) x.moveTo(lx, ly); else x.lineTo(lx, ly); });
+  x.closePath();
+  x.stroke();
+  // Réticule de précision au centre
+  x.strokeStyle = 'rgba(255,255,255,0.9)';
+  x.lineWidth = 1.5;
+  x.beginPath();
+  x.moveTo(half, half - 14); x.lineTo(half, half - 4);
+  x.moveTo(half, half + 4); x.lineTo(half, half + 14);
+  x.moveTo(half - 14, half); x.lineTo(half - 4, half);
+  x.moveTo(half + 4, half); x.lineTo(half + 14, half);
   x.stroke();
 }
 const settings = (max, skipThumb) => ({ blob: ed.srcBlob, key: ed.p.id, quad: ed.quad, filter: ed.filter, rot: ed.rot, max, skipThumb });
@@ -891,6 +999,9 @@ $('#autoCrop').onclick = async () => {
     if (r.found) { e.quad = r.quad; drawCrop(); } else toast('Contour introuvable. Place les coins à la main.');
   } catch (x) { fail('Contour introuvable. Place les coins à la main.')(x); } finally { if (ed === e) $('#editStage').classList.remove('loading'); }
 };
+$('#fullCrop').onclick = () => { if (!ed) return; ed.quad = WHOLE(); drawCrop(); };
+$('#resetCrop').onclick = () => { if (!ed) return; ed.quad = ed.origQuad.map((q) => ({ ...q })); ed.rot = ed.p.rot; updateRotLabel(); drawCrop(); };
+$('#editRotate').onclick = () => { if (!ed) return; ed.rot = ((ed.rot || 0) + 1) % 4; updateRotLabel(); toast(`Rotation : ${(ed.rot % 4) * 90}°`); };
 $('#editCancel').onclick = () => show(ed.back);
 $('#editSave').onclick = async () => {
   const b = $('#editSave'), e = ed;

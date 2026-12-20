@@ -330,7 +330,7 @@ void main() {
     const { gl, progs, fbo, maxTex } = s;
     const srcW = bmp.width, srcH = bmp.height;
     const q = quad.map((p) => ({ x: p.x * srcW, y: p.y * srcH }));
-    const { W, H } = g.Engine.outSize(q, maxSide);
+    const { W, H } = g.Engine.outSize(q, maxSide, srcW, srcH);
     if (Math.max(srcW, srcH, W, H) > maxTex) return null;
 
     try {

@@ -822,32 +822,87 @@ button svg, .search-ico {
 #editStage { margin: 14px 20px; overflow: visible; touch-action: none; }
 #editImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #crop { overflow: visible; touch-action: none; }
-#shade { fill: rgba(5, 6, 10, 0.62); }
+#shade { fill: rgba(5, 6, 10, 0.64); }
+#cropGrid { opacity: 0; transition: opacity .16s var(--ease); pointer-events: none; }
+#crop.dragging #cropGrid { opacity: 1; }
+#cropGrid line {
+  stroke: rgba(255, 255, 255, 0.34);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
 #crop polygon {
   fill: none;
   stroke: var(--scan);
   stroke-width: 2.5;
   vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
 }
 #crop .hit { fill: transparent; }
 #crop .dot {
   fill: #fff;
   stroke: var(--accent);
-  stroke-width: 2.5;
+  stroke-width: 3;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6));
 }
+#crop .dot.active {
+  fill: var(--scan);
+  stroke: #fff;
+}
+#crop .edge-out {
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+}
+#crop .edge-in {
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+#crop .edge-in.active { stroke: var(--scan); }
 #loupe {
   position: absolute;
   top: 4px;
   left: 4px;
+  width: 128px;
+  height: 128px;
   border: 2.5px solid var(--scan);
   border-radius: 50%;
   pointer-events: none;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
 }
 #loupe.right { left: auto; right: 4px; }
+
+/* Barre d'actions rapides de rognage */
+.tool-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 6px 14px 10px;
+  scrollbar-width: none;
+  justify-content: safe center;
+}
+.tool-strip::-webkit-scrollbar { display: none; }
+.tool-strip button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: var(--r-pill);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+}
+.tool-strip button svg { width: 16px; height: 16px; color: var(--accent-bright); }
+.tool-strip button:hover { background: var(--bg-surface); border-color: var(--accent); }
 
 /* Bandeau filtres */
 #filters {
